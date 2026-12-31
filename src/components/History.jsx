@@ -1,5 +1,6 @@
 import { Trash2 } from 'lucide-react'
 import ReadAloud from './ReadAloud.jsx'
+import Share from './Share.jsx'
 
 export default function History({ entries, onClear }) {
   if (!entries.length) return null
@@ -10,11 +11,12 @@ export default function History({ entries, onClear }) {
         <button className="btn-secondary" onClick={onClear}><Trash2 aria-hidden className="size-4" />Clear</button>
       </div>
       <ol className="mt-4 grid gap-3" aria-live="polite">
-        {entries.map((e) => (
-          <li key={e.id} className={`max-w-[85%] rounded-2xl p-4 ${e.from === 'signer' ? 'justify-self-start bg-slate-100 dark:bg-slate-800' : 'justify-self-end bg-teal-50 dark:bg-teal-950'}`}>
+        {entries.map((e, i) => (
+          <li key={e.id} className={`drop-in max-w-[85%] rounded-2xl p-4 ${e.from === 'signer' ? 'justify-self-start bg-slate-100 dark:bg-slate-800' : 'justify-self-end bg-teal-50 dark:bg-teal-950'}`}>
             <p className="muted font-semibold">{e.from === 'signer' ? 'Signer' : 'Reply'}</p>
             <p className="mt-1 text-lg break-words">{e.text}</p>
             <ReadAloud text={e.text} className="btn-secondary mt-2" />
+            {e.from === 'signer' && i === entries.length - 1 && <Share text={e.text} />}
           </li>
         ))}
       </ol>

@@ -24,6 +24,9 @@ NARRATION = {
     'language': 'And it can be translated into another language. Here it is in Yoruba, by machine translation.',
     'reply': 'It works in reverse too. A hearing person types or speaks a reply.',
     'avatar': 'A Sign Speak avatar signs it back in American Sign Language.',
+    'live': 'There is also live translation. The signer signs to the camera, and a rough draft appears while they are still signing.',
+    'sent': 'When they finish, the final English is spoken aloud, and one tap sends it into the conversation.',
+    'emergency': 'In an emergency, one button prepares a help message with your location, to send by WhatsApp or text.',
     'outro': 'SignBridge. Automated translation can be wrong, so always check anything important. Thanks for watching.',
 }
 
@@ -137,8 +140,10 @@ def main():
 
     with sync_playwright() as p:
         # Installed Chrome, because it can play H.264
-        browser = p.chromium.launch(channel='chrome', args=['--autoplay-policy=no-user-gesture-required'])
-        context = browser.new_context(viewport={'width': 1280, 'height': 800},
+        browser = p.chromium.launch(channel='chrome', args=[
+            '--autoplay-policy=no-user-gesture-required', '--use-fake-ui-for-media-stream',
+            '--use-fake-device-for-media-stream', '--use-file-for-fake-video-capture=/tmp/camera.y4m'])
+        context = browser.new_context(viewport={'width': 1280, 'height': 800}, permissions=['camera'],
                                       record_video_dir=str(OUT), record_video_size={'width': 1280, 'height': 800})
         page = context.new_page()
         narrator = Narrator(page, clips)
@@ -196,6 +201,38 @@ def main():
             return 'avatar video played'
 
         step(page, '3-reply-in-sign', reply)
+
+        def live():
+            narrator.hold()
+            page.get_by_role('button', name='Sign to text').click()
+            page.get_by_role('button', name='Live', exact=True).click()
+            page.evaluate('window.scrollTo(0, 0)')
+            narrator.say('live', 'Live translation (draft while signing)')
+            page.get_by_role('button', name='Start live translation').click()
+            finish = page.get_by_role('button', name='Finish')
+            narrator.wait(lambda: finish.wait_for(timeout=120_000))
+            page.wait_for_timeout(18_000)
+            finish.click()
+            send = page.get_by_role('button', name='Send', exact=True)
+            narrator.wait(lambda: send.wait_for(timeout=90_000))
+            narrator.say('sent', 'Final result, then Send')
+            narrator.hold()
+            text = page.get_by_label('English translation').input_value()
+            send.click()
+            return text
+
+        step(page, '4-live', live)
+
+        def emergency():
+            narrator.hold()
+            page.evaluate('window.scrollTo(0, 0)')
+            page.get_by_role('button', name='Emergency').click()
+            narrator.say('emergency', 'Emergency message')
+            narrator.hold()
+            page.get_by_role('button', name='Close').click()
+            return 'shown'
+
+        step(page, '5-emergency', emergency)
         narrator.say('outro', 'SignBridge')
         narrator.hold()
 

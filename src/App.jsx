@@ -35,11 +35,14 @@ export default function App() {
   /** A finished translation: show it, and say it at once if asked to. */
   function received(text) {
     setEnglish(text)
-    if (autoSpeakRef.current) speak(text)
+    setSpokenUpTo(0)
+    if (autoSpeakRef.current) speak(text, undefined, setSpokenUpTo)
   }
   const [mode, setMode] = useState('sign')
   const delivery = useRef(null)
   const [drafting, setDrafting] = useState(false)
+  const [spokenUpTo, setSpokenUpTo] = useState(0)
+  const review = useRef(null)
 
   useEffect(() => {
     api('/health').then((h) => setVideoReady(h.video)).catch(() => setVideoReady(false))
@@ -58,8 +61,8 @@ export default function App() {
   const remember = (from, text) =>
     setHistory((h) => [...h, { id: crypto.randomUUID?.() ?? `${Date.now()}-${h.length}`, from, text }])
 
-  function confirm() {
-    const text = english.trim()
+  function confirm(value = english) {
+    const text = value.trim()
     setMessage(text)
     if (!sample) remember('signer', text)
   }
@@ -146,7 +149,13 @@ export default function App() {
                 <Live onStart={() => { reset(); setDrafting(true) }} onPartial={setEnglish}
                   onFinal={(text) => { setDrafting(false); received(text) }}
                   onAbort={reset}
-                  onError={(m) => { reset(); setError(m) }} />
+                  onError={(m) => { reset(); setError(m) }}
+                  spokenUpTo={spokenUpTo}
+                  onSend={(text) => {
+                    confirm(text)
+                    requestAnimationFrame(() => document.getElementById('history')?.scrollIntoView({ behavior: 'smooth' }))
+                  }}
+                  onEdit={() => review.current?.focus()} />
               ) : (<>
               <Capture clip={clip} onError={setError}
                 onClip={(c) => { reset(); setClip(c) }}
@@ -167,7 +176,7 @@ export default function App() {
               <h2 id="review" className="text-lg font-semibold">2. Review</h2>
               <p className="muted mt-1 mb-3">The signer checks the English and corrects it before it is shared.</p>
               <textarea rows="5" className="field" aria-label="English translation" placeholder="The translation appears here"
-                value={english} readOnly={drafting}
+                ref={review} value={english} readOnly={drafting}
                 onChange={(e) => { job.current++; setBusy(false); setEnglish(e.target.value); setMessage('') }} />
               <label className="mt-2 flex min-h-11 items-center gap-2 text-sm">
                 <input type="checkbox" className="size-4" checked={autoSpeak} onChange={(e) => toggleAutoSpeak(e.target.checked)} />
@@ -175,7 +184,7 @@ export default function App() {
               </label>
               {!drafting && english.trim() && <div className="mt-2"><ReadAloud text={english.trim()} /></div>}
               <button className="btn-primary mt-3" disabled={drafting || !english.trim() || message === english.trim()}
-                onClick={confirm}>
+                onClick={() => confirm()}>
                 {message ? 'Confirmed' : 'Confirm message'}
               </button>
               {message && <button className="btn-secondary mt-3 ml-3" onClick={() => setMode('reply')}>Reply to this</button>}

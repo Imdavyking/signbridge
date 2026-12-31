@@ -8,7 +8,7 @@ SignBridge is a two-way bridge. It turns a short American Sign Language (ASL) vi
 
 ## Features
 - Reply by voice or typing, shown as ASL video, large text, Morse or Braille
-- Live translation from the camera while signing
+- Live translation from the camera in a floating panel, then one tap to send
 - Spoken English as soon as a translation arrives (can be turned off)
 - Record with the camera or upload a clip
 - Review and correct the English before anything is shared
