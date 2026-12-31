@@ -8,26 +8,24 @@ import time
 from playwright.sync_api import sync_playwright
 
 OUT = pathlib.Path('demo-output')
-SPEED = 8
+SPEED = 16
 VOICE = os.environ.get('VOICE', 'en-US-AndrewNeural')
 
 NARRATION = {
-    'intro': 'This is SignBridge. It connects people who sign with people who do not. '
-             'Someone signs once, and the message arrives in the form the reader needs.',
-    'capture': 'This is real American Sign Language, from a public video by the Centers for Disease Control, '
-               'signed by Amy Peterson, a Certified Deaf Interpreter.',
-    'translating': 'We send the clip to Sign Speak, which turns the signing into English. This wait is sped up.',
-    'review': 'Here is the English, exactly as it came back. The signer can correct it before anyone else sees it.',
-    'text': 'Once confirmed, it appears as large text, ready for screen readers and Braille displays.',
-    'morse': 'It can also be played as Morse code, using sound, light, and vibration on supported phones.',
-    'braille': 'This is a visual preview of the message in Braille.',
-    'language': 'And it can be translated into another language. Here it is in Yoruba, by machine translation.',
-    'reply': 'It works in reverse too. A hearing person types or speaks a reply.',
-    'avatar': 'A Sign Speak avatar signs it back in American Sign Language.',
-    'live': 'There is also live translation. The signer signs to the camera, and a rough draft appears while they are still signing.',
-    'sent': 'When they finish, the final English is spoken aloud, and one tap sends it into the conversation.',
-    'emergency': 'In an emergency, one button prepares a help message with your location, to send by WhatsApp or text.',
-    'outro': 'SignBridge. Automated translation can be wrong, so always check anything important. Thanks for watching.',
+    'intro': 'SignBridge connects people who sign with people who do not.',
+    'capture': 'This is real American Sign Language from a public C D C video.',
+    'translating': 'Sign Speak turns it into English.',
+    'review': 'The signer checks the result before sharing it.',
+    'text': 'For this demo we shorten it to one sentence. It appears as large text.',
+    'morse': 'It can play as Morse code.',
+    'braille': 'Or show as Braille.',
+    'language': 'It can be translated and read aloud.',
+    'reply': 'A hearing person types a reply.',
+    'avatar': 'A Sign Speak avatar signs it back.',
+    'live': 'Signing can also be translated live.',
+    'sent': 'One tap sends the final English.',
+    'emergency': 'An emergency button prepares a help message.',
+    'outro': 'SignBridge. Always check important translations.',
 }
 
 CAPTION = """text => {
@@ -90,8 +88,8 @@ class Narrator:
         start = self.now()
         action()
         end = self.now()
-        if end - start >= 6:
-            self.waits.append((start + 1, end - 1))
+        if end - start >= 3:
+            self.waits.append((start + 0.5, end - 0.5))
 
 
 def encode(source, out, waits, voices):
@@ -171,6 +169,8 @@ def main():
 
         def deliver():
             narrator.hold()
+            page.get_by_label('English translation').fill('Parents need to stay calm and support their children.')
+            page.evaluate(CAPTION, 'Shortened by the signer for this demo')
             page.get_by_role('button', name='Confirm message').click()
             page.get_by_role('tab', name='Text').evaluate("el => el.scrollIntoView({ block: 'start' })")
             narrator.say('text', 'Large, Braille-ready text')
@@ -239,7 +239,7 @@ def main():
             page.get_by_role('button', name='Start live translation').click()
             finish = page.get_by_role('button', name='Finish')
             narrator.wait(lambda: finish.wait_for(timeout=120_000))
-            page.wait_for_timeout(18_000)
+            page.wait_for_timeout(10_000)
             finish.click()
             send = page.get_by_role('button', name='Send', exact=True)
             narrator.wait(lambda: send.wait_for(timeout=90_000))
