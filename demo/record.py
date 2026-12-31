@@ -183,7 +183,7 @@ def main():
             note.wait_for(timeout=60_000)
             def read_aloud(name):
                 narrator.hold()
-                button = page.get_by_role('button', name='Read aloud')
+                button = page.get_by_role('tabpanel').get_by_role('button', name='Read aloud')
                 button.evaluate("el => el.scrollIntoView({ block: 'center' })")
                 with page.expect_response('**/api/speak', timeout=90_000) as info:
                     button.click()
