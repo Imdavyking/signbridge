@@ -12,6 +12,7 @@ const {
   OPENROUTER_API_KEY: routerKey,
   OPENROUTER_MODEL: model = 'google/gemini-3.1-flash-lite',
   DAILY_SIGN_LIMIT = 200,
+  SIGN_MODEL = 'iris.5.gaze',
   DAILY_REPLY_LIMIT = 200,
   PORT = 3001,
 } = process.env
@@ -74,7 +75,7 @@ app.post(
         method: 'POST',
         headers: { 'Content-Type': 'application/json', 'Idempotency-Key': randomUUID() },
         body: JSON.stringify({
-          model: 'iris.5.glance',
+          model: SIGN_MODEL,
           input: await videoInput(req.body, req.get('content-type').split(';')[0]),
         }),
       })

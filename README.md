@@ -36,6 +36,7 @@ Requires Node 20.12 or newer.
 | `SIGNSPEAK_API_KEY` | Video translation |
 | `OPENROUTER_API_KEY` | Text translation (optional, falls back to MyMemory) |
 | `OPENROUTER_MODEL` | Defaults to `google/gemini-3.1-flash-lite` |
+| `SIGN_MODEL` | Recognition model, default `iris.5.gaze` |
 | `DAILY_SIGN_LIMIT` | Daily cap on video translations |
 | `DAILY_REPLY_LIMIT` | Daily cap on sign videos |
 | `PORT` | Server port, default 3001 |
