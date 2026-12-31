@@ -84,7 +84,7 @@ export default function App() {
             <img src="/favicon.svg" alt="" className="size-8" />SignBridge
           </div>
           <div className="flex gap-2">
-            <button className="btn-secondary whitespace-nowrap" onClick={loadSample}><span className="max-sm:hidden">View </span>Sample</button>
+            <button className="btn-secondary whitespace-nowrap" onClick={loadSample}><span><span className="max-sm:hidden">View </span>Sample</span></button>
             <Emergency />
           </div>
         </div>
