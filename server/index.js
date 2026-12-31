@@ -3,6 +3,7 @@ import { rateLimit } from 'express-rate-limit'
 import { randomUUID } from 'node:crypto'
 import { existsSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
+import { telegram } from './telegram.js'
 import { PHRASES } from '../src/lib/phrases.js'
 
 const envFile = fileURLToPath(new URL('../.env', import.meta.url))
@@ -266,6 +267,16 @@ app.post('/api/translate', limit(30, 10 * 60_000), express.json({ limit: '4kb' }
     res.json({ text: data.responseData.translatedText, provider: 'MyMemory' })
   } catch (e) { next(e) }
 })
+
+app.use(telegram({
+  token: process.env.TELEGRAM_BOT_TOKEN,
+  url: process.env.RENDER_EXTERNAL_URL || process.env.PUBLIC_URL,
+  sign: signKey ? sign : async () => { throw new Error('Sign-Speak is not configured') },
+  videoInput,
+  model: SIGN_MODEL,
+  dailySign: Number(DAILY_SIGN_LIMIT),
+  dailyReply: Number(DAILY_REPLY_LIMIT),
+}))
 
 app.use('/api', (req, res) => fail(res, 404, 'Not found.'))
 app.use(express.static(fileURLToPath(new URL('../dist', import.meta.url))))
