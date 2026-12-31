@@ -94,12 +94,10 @@ Rate limits are held in memory, so run one instance. Set spending caps on both A
 - Automated translation can be wrong. Do not rely on it for emergencies, medical or legal decisions.
 
 ## Telegram bot
-In a private chat or a group, send a signing video (under 20 MB) to get English, or send text to get an ASL avatar video.
+In a private chat, send a signing video (under 20 MB) to get English, or send text to get an ASL avatar video.
 
 1. Create a bot with [@BotFather](https://t.me/BotFather) and copy its token.
 2. Set `TELEGRAM_BOT_TOKEN` on your host and redeploy. Outside Render, also set `PUBLIC_URL`.
-
-**Groups:** in @BotFather, use `/setprivacy` and choose Disable, then add the bot to the group. It then sees all group messages, and sends videos and text it translates to Sign-Speak, so tell members first.
 
 Videos pass through Telegram and are sent to Sign-Speak. The server does not store them.
 
