@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Volume2 } from 'lucide-react'
+import { speak } from '../lib/speech.js'
 
 /** Speaks text with the device's own voice. Hidden when no voice exists for the language. */
 export default function ReadAloud({ text, lang = 'en', className = 'btn-secondary' }) {
@@ -15,18 +16,11 @@ export default function ReadAloud({ text, lang = 'en', className = 'btn-secondar
   }, [synth])
 
   const voice = voices.find((v) => v.lang.toLowerCase().startsWith(lang))
-  if (!synth || (lang !== 'en' && !voice)) return null
-
-  function speak() {
-    synth.cancel()
-    const utterance = new SpeechSynthesisUtterance(text)
-    utterance.lang = voice?.lang ?? 'en-US'
-    if (voice) utterance.voice = voice
-    synth.speak(utterance)
-  }
+  if (!synth) return null
+  if (lang !== 'en' && !voice) return <p className="muted">This device has no voice for this language, so it cannot be read aloud.</p>
 
   return (
-    <button className={className} onClick={speak}>
+    <button className={className} onClick={() => speak(text, voice)}>
       <Volume2 aria-hidden className="size-4" />Read aloud
     </button>
   )

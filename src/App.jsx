@@ -5,6 +5,9 @@ import Delivery from './components/Delivery.jsx'
 import Reply from './components/Reply.jsx'
 import History from './components/History.jsx'
 import Emergency from './components/Emergency.jsx'
+import Live from './components/Live.jsx'
+import ReadAloud from './components/ReadAloud.jsx'
+import { speak, unlockSpeech } from './lib/speech.js'
 import { api } from './lib/api.js'
 
 const SAMPLE = 'I need help. Please call my sister.'
@@ -19,6 +22,21 @@ export default function App() {
   const [videoReady, setVideoReady] = useState(true)
   const job = useRef(0)
   const [history, setHistory] = useState([])
+  const [source, setSource] = useState('video') // video | live
+  const [autoSpeak, setAutoSpeak] = useState(true)
+  const autoSpeakRef = useRef(true)
+
+  function toggleAutoSpeak(on) {
+    autoSpeakRef.current = on
+    setAutoSpeak(on)
+    if (!on) window.speechSynthesis?.cancel()
+  }
+
+  /** A finished translation: show it, and say it at once if asked to. */
+  function received(text) {
+    setEnglish(text)
+    if (autoSpeakRef.current) speak(text)
+  }
   const [mode, setMode] = useState('sign')
   const delivery = useRef(null)
 
@@ -45,6 +63,7 @@ export default function App() {
   }
 
   async function translate() {
+    unlockSpeech()
     reset()
     const mine = job.current
     setBusy(true)
@@ -58,7 +77,7 @@ export default function App() {
       if (mine !== job.current) return
       if (t.status !== 'completed') throw new Error(t.error || 'Translation did not finish.')
       if (!t.text) throw new Error('No signing was recognised. Try again with better lighting.')
-      setEnglish(t.text)
+      received(t.text)
     } catch (e) {
       if (mine === job.current) setError(e.message)
     } finally {
@@ -69,6 +88,7 @@ export default function App() {
   function loadSample() {
     reset()
     setMode('sign')
+    setSource('video')
     setClip(null)
     setSample(true)
     setEnglish(SAMPLE)
@@ -112,12 +132,25 @@ export default function App() {
           <div className="grid min-w-0 gap-6">
             <section className="card" aria-labelledby="capture">
               <h2 id="capture" className="mb-4 text-lg font-semibold">1. Capture</h2>
+              <div className="mb-4 grid grid-cols-2 gap-2" role="group" aria-label="Input">
+                {[['video', 'Video'], ['live', 'Live']].map(([id, label]) => (
+                  <button key={id} aria-pressed={source === id} className={source === id ? 'btn-primary' : 'btn-secondary'}
+                    onClick={() => { reset(); setClip(null); setSource(id) }}>
+                    {label}
+                  </button>
+                ))}
+              </div>
+              {source === 'live' ? (
+                <Live onStart={reset} onPartial={setEnglish} onFinal={received}
+                  onError={(m) => setError(m)} />
+              ) : (<>
               <Capture clip={clip} onError={setError}
                 onClip={(c) => { reset(); setClip(c) }}
                 onStartRecording={reset} />
               <button className="btn-primary mt-3 w-full" onClick={translate} disabled={!clip || busy || !videoReady}>
                 {busy ? 'Translating…' : 'Translate to English'}
               </button>
+              </>)}
               {!videoReady && <p className="muted mt-3">Video translation is unavailable right now. You can still view the sample.</p>}
               {error && <p role="alert" className="mt-3 text-sm text-red-600">{error}</p>}
               <p className="muted mt-4 flex gap-2">
@@ -132,6 +165,11 @@ export default function App() {
               <textarea rows="5" className="field" aria-label="English translation" placeholder="The translation appears here"
                 value={english}
                 onChange={(e) => { job.current++; setBusy(false); setEnglish(e.target.value); setMessage('') }} />
+              <label className="mt-2 flex min-h-11 items-center gap-2 text-sm">
+                <input type="checkbox" className="size-4" checked={autoSpeak} onChange={(e) => toggleAutoSpeak(e.target.checked)} />
+                Read translations aloud immediately, before review
+              </label>
+              {english.trim() && <div className="mt-2"><ReadAloud text={english.trim()} /></div>}
               <button className="btn-primary mt-3" disabled={!english.trim() || message === english.trim()}
                 onClick={confirm}>
                 {message ? 'Confirmed' : 'Confirm message'}

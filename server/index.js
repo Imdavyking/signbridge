@@ -85,6 +85,30 @@ app.post(
   },
 )
 
+// A short-lived pass lets the browser open one live session without seeing the real key
+app.post(
+  '/api/live',
+  limit(5, 10 * 60_000),
+  limit(Number(DAILY_SIGN_LIMIT), 24 * 60 * 60_000, { keyGenerator: () => 'all' }),
+  async (req, res, next) => {
+    try {
+      if (!signKey) return fail(res, 503, 'Live translation is not configured on this server.')
+      const data = await sign('/realtime/client_secrets', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          expires_after_seconds: 60,
+          session: {
+            modalities: ['slr'],
+            slr: { model: SIGN_MODEL, interim: { model: 'iris.5.glance', rate_hz: 1 } },
+          },
+        }),
+      })
+      res.status(201).json({ secret: data.client_secret.value, iceServers: data.ice_servers ?? [] })
+    } catch (e) { next(e) }
+  },
+)
+
 app.get('/api/sign/:id', limit(600, 10 * 60_000), async (req, res, next) => {
   try {
     if (!signKey || !/^[\w-]+$/.test(req.params.id)) return fail(res, 400, 'Unknown translation.')

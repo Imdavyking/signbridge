@@ -3,7 +3,7 @@ on:
   workflow_dispatch:
   push:
     branches: [main]
-    paths: [.github/workflows/demo.yml, demo/record.py, server/index.js]
+    paths: [.github/workflows/demo.yml, demo/record.py, demo/live.py, server/index.js]
 permissions:
   contents: write
 concurrency: live-demo
@@ -37,6 +37,13 @@ jobs:
           npm start > demo-output/server.log 2>&1 &
           timeout 30 sh -c 'until curl -sf localhost:3001/api/health; do sleep 1; done'
           python demo/record.py
+      - name: Test live translation
+        if: always() && env.HAS_KEYS == 'true'
+        run: |
+          [ -d node_modules ] && [ -d dist ] || exit 0
+          ffmpeg -v error -i demo/asl-sample.mp4 -vf fps=15,scale=640:360 -pix_fmt yuv420p /tmp/camera.y4m
+          curl -sf localhost:3001/api/health || { npm start > demo-output/live-server.log 2>&1 & sleep 5; }
+          python demo/live.py
       - name: Publish results
         if: always() && env.HAS_KEYS == 'true'
         run: |

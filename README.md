@@ -8,6 +8,8 @@ SignBridge is a two-way bridge. It turns a short American Sign Language (ASL) vi
 
 ## Features
 - Reply by voice or typing, shown as ASL video, large text, Morse or Braille
+- Live translation from the camera while signing
+- Spoken English as soon as a translation arrives (can be turned off)
 - Record with the camera or upload a clip
 - Review and correct the English before anything is shared
 - Large text for screen readers and Braille displays
@@ -57,6 +59,7 @@ Requires Node 20.12 or newer.
 | --- | --- | --- |
 | GET | `/api/health` | Which services are configured |
 | POST | `/api/sign` | Upload a video (raw body) |
+| POST | `/api/live` | Short-lived pass for one live session |
 | GET | `/api/sign/:id` | Translation status |
 | POST | `/api/reply` | `{ "text": "..." }`, creates a sign video |
 | GET | `/api/reply/:id` | Video status and URL |
