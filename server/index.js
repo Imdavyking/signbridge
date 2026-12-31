@@ -41,6 +41,21 @@ async function sign(path, init = {}) {
   return data
 }
 
+// Inline data is only accepted for small clips, so larger ones are uploaded first
+async function videoInput(video, type) {
+  if (video.length <= 5e6) return { data: video.toString('base64'), mime_type: type }
+  const form = new FormData()
+  form.append('purpose', 'input') // must come before the file
+  form.append('file', new Blob([video], { type }), type.includes('webm') ? 'clip.webm' : 'clip.mp4')
+  let file = await sign('/files', { method: 'POST', body: form })
+  for (let i = 0; i < 30 && file.status === 'processing'; i++) {
+    await new Promise((r) => setTimeout(r, 2000))
+    file = await sign(`/files/${file.id}`)
+  }
+  if (file.status !== 'ready') throw new Error('The video could not be processed.')
+  return { file_id: file.id }
+}
+
 const jobView = ({ id, status, text, error }) => ({ id, status, text, error: error?.message })
 
 app.get('/api/health', (req, res) =>
@@ -60,9 +75,7 @@ app.post(
         headers: { 'Content-Type': 'application/json', 'Idempotency-Key': randomUUID() },
         body: JSON.stringify({
           model: 'iris.5.glance',
-          input: { data: req.body.toString('base64'), mime_type: req.get('content-type').split(';')[0] },
-          sign_language: 'ase',
-          language: 'en',
+          input: await videoInput(req.body, req.get('content-type').split(';')[0]),
         }),
       })
       res.status(202).json(jobView(job))

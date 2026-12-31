@@ -1,0 +1,47 @@
+name: Live demo
+on:
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency: live-demo
+jobs:
+  record:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      HAS_KEYS: ${{ secrets.SIGNSPEAK_API_KEY != '' && secrets.OPENROUTER_API_KEY != '' }}
+    steps:
+      - name: Require secrets
+        if: env.HAS_KEYS != 'true'
+        run: |
+          echo "::error::Add SIGNSPEAK_API_KEY and OPENROUTER_API_KEY under Settings > Secrets and variables > Actions"
+          exit 1
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci && npm run build
+      - run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg fonts-noto-core
+          pip install --quiet playwright && playwright install ffmpeg
+      - name: Test and record
+        env:
+          SIGNSPEAK_API_KEY: ${{ secrets.SIGNSPEAK_API_KEY }}
+          OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
+        run: |
+          mkdir -p demo-output
+          npm start > demo-output/server.log 2>&1 &
+          timeout 30 sh -c 'until curl -sf localhost:3001/api/health; do sleep 1; done'
+          python demo/record.py
+      - name: Publish results
+        if: always() && env.HAS_KEYS == 'true'
+        run: |
+          [ -d demo-output ] || exit 0
+          [ -f demo-output/demo.webm ] && ffmpeg -v error -i demo-output/demo.webm -c:v libx264 -pix_fmt yuv420p demo-output/demo.mp4
+          cd demo-output
+          git init -q -b demo-results
+          git config user.name github-actions
+          git config user.email 41898282+github-actions[bot]@users.noreply.github.com
+          git add . && git commit -q -m "Demo results for ${GITHUB_SHA::7}"
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/${GITHUB_REPOSITORY}" demo-results
