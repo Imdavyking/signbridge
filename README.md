@@ -2,11 +2,12 @@
 
 **Sign once. Be understood your reader's way.**
 
-SignBridge turns a short American Sign Language (ASL) video into English that the signer checks, then delivers it in the format the reader needs.
+SignBridge is a two-way bridge. It turns a short American Sign Language (ASL) video into checked English, and turns a spoken or typed reply into an ASL avatar video.
 
 ![SignBridge showing a sample message](docs/screenshot.png)
 
 ## Features
+- Reply by voice or typing, shown as ASL video, large text, Morse or Braille
 - Record with the camera or upload a clip
 - Review and correct the English before anything is shared
 - Large text for screen readers and Braille displays
@@ -17,7 +18,7 @@ SignBridge turns a short American Sign Language (ASL) video into English that th
 
 ## How it works
 
-    Browser (React) -> Express server -> Sign-Speak (ASL to English)
+    Browser (React) -> Express server -> Sign-Speak (ASL to English, English to ASL)
                                       -> OpenRouter or MyMemory (translation)
 
 API keys stay on the server.
@@ -36,6 +37,7 @@ Requires Node 20.12 or newer.
 | `OPENROUTER_API_KEY` | Text translation (optional, falls back to MyMemory) |
 | `OPENROUTER_MODEL` | Defaults to `google/gemini-3.1-flash-lite` |
 | `DAILY_SIGN_LIMIT` | Daily cap on video translations |
+| `DAILY_REPLY_LIMIT` | Daily cap on sign videos |
 | `PORT` | Server port, default 3001 |
 
 ## API
@@ -44,6 +46,8 @@ Requires Node 20.12 or newer.
 | GET | `/api/health` | Which services are configured |
 | POST | `/api/sign` | Upload a video (raw body) |
 | GET | `/api/sign/:id` | Translation status |
+| POST | `/api/reply` | `{ "text": "..." }`, creates a sign video |
+| GET | `/api/reply/:id` | Video status and URL |
 | POST | `/api/translate` | `{ "text": "...", "lang": "yo" }` |
 
 ## Deploy
@@ -55,8 +59,8 @@ On Render, Railway, Fly or any Node host:
 Rate limits are held in memory, so run one instance. Set spending caps on both API keys.
 
 ## Privacy and limits
-- Video is sent to Sign-Speak; text to the translation provider. The server does not store either.
-- ASL to English only.
+- Video is sent to Sign-Speak; text to the translation provider. The server does not store either. Voice input uses the browser's speech service.
+- ASL and English only for signing.
 - Automated translation can be wrong. Do not rely on it for emergencies, medical or legal decisions.
 
 ## License

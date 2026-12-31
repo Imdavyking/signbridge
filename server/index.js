@@ -12,6 +12,7 @@ const {
   OPENROUTER_API_KEY: routerKey,
   OPENROUTER_MODEL: model = 'google/gemini-3.1-flash-lite',
   DAILY_SIGN_LIMIT = 200,
+  DAILY_REPLY_LIMIT = 200,
   PORT = 3001,
 } = process.env
 
@@ -73,6 +74,36 @@ app.get('/api/sign/:id', limit(600, 10 * 60_000), async (req, res, next) => {
   try {
     if (!signKey || !/^[\w-]+$/.test(req.params.id)) return fail(res, 400, 'Unknown translation.')
     res.json(jobView(await sign(`/sign/translations/${req.params.id}`)))
+  } catch (e) { next(e) }
+})
+
+const replyView = ({ id, status, output, error }) => ({ id, status, url: output?.url, error: error?.message })
+
+app.post(
+  '/api/reply',
+  limit(10, 10 * 60_000),
+  limit(Number(DAILY_REPLY_LIMIT), 24 * 60 * 60_000, { keyGenerator: () => 'all' }),
+  express.json({ limit: '4kb' }),
+  async (req, res, next) => {
+    try {
+      const { text } = req.body ?? {}
+      if (!signKey) return fail(res, 503, 'Sign language video is not configured on this server.')
+      if (typeof text !== 'string' || !text.trim() || text.length > 300)
+        return fail(res, 400, 'Provide up to 300 characters of text.')
+      const job = await sign('/sign/generations', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'Idempotency-Key': randomUUID() },
+        body: JSON.stringify({ model: 'slg.3.md', avatar: 'default-female', input: { text: text.trim() } }),
+      })
+      res.status(202).json(replyView(job))
+    } catch (e) { next(e) }
+  },
+)
+
+app.get('/api/reply/:id', limit(600, 10 * 60_000), async (req, res, next) => {
+  try {
+    if (!signKey || !/^[\w-]+$/.test(req.params.id)) return fail(res, 400, 'Unknown video.')
+    res.json(replyView(await sign(`/sign/generations/${req.params.id}`)))
   } catch (e) { next(e) }
 })
 

@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { ShieldCheck } from 'lucide-react'
 import Capture from './components/Capture.jsx'
 import Delivery from './components/Delivery.jsx'
+import Reply from './components/Reply.jsx'
 import { api } from './lib/api.js'
 
 const SAMPLE = 'I need help. Please call my sister.'
@@ -15,6 +16,7 @@ export default function App() {
   const [error, setError] = useState('')
   const [videoReady, setVideoReady] = useState(true)
   const job = useRef(0)
+  const [mode, setMode] = useState('sign')
   const delivery = useRef(null)
 
   useEffect(() => {
@@ -54,11 +56,12 @@ export default function App() {
 
   function loadSample() {
     reset()
+    setMode('sign')
     setClip(null)
     setSample(true)
     setEnglish(SAMPLE)
     setMessage(SAMPLE)
-    requestAnimationFrame(() => delivery.current.scrollIntoView({ behavior: 'smooth', block: 'nearest' }))
+    requestAnimationFrame(() => delivery.current?.scrollIntoView({ behavior: 'smooth', block: 'nearest' }))
   }
 
   return (
@@ -80,6 +83,16 @@ export default function App() {
           </p>
         </div>
 
+        <div className="mt-8 flex flex-wrap gap-2" role="group" aria-label="Direction">
+          {[['sign', 'Sign to text'], ['reply', 'Voice or text to sign']].map(([id, label]) => (
+            <button key={id} aria-pressed={mode === id} className={mode === id ? 'btn-primary' : 'btn-secondary'}
+              onClick={() => { job.current++; setBusy(false); setMode(id) }}>
+              {label}
+            </button>
+          ))}
+        </div>
+
+        {mode === 'reply' ? <Reply videoReady={videoReady} /> : (
         <div className="mt-8 grid items-start gap-6 lg:grid-cols-2">
           <div className="grid min-w-0 gap-6">
             <section className="card" aria-labelledby="capture">
@@ -115,6 +128,7 @@ export default function App() {
             <Delivery key={message} message={message} sample={sample} />
           </div>
         </div>
+        )}
       </main>
 
       <footer className="border-t border-slate-200 dark:border-slate-800">

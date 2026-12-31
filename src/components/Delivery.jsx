@@ -125,13 +125,13 @@ function LanguageView({ message, sample }) {
   )
 }
 
-export default function Delivery({ message, sample }) {
+export default function Delivery({ message, sample, title = '3. Delivery' }) {
   const [tab, setTab] = useState('Text')
 
   return (
     <section className="card flex min-h-96 flex-col" aria-labelledby="deliver">
       <div className="flex items-center justify-between gap-2">
-        <h2 id="deliver" className="text-lg font-semibold">3. Delivery</h2>
+        <h2 id="deliver" className="text-lg font-semibold">{title}</h2>
         {sample && message && (
           <span className="rounded-full bg-amber-100 px-3 py-1 text-xs font-semibold text-amber-900">Sample message</span>
         )}
