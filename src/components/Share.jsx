@@ -24,6 +24,7 @@ export default function Share({ text }) {
         )}
       </div>
       <p className="muted mt-2">Nothing is sent until you press send in that app. Posts on X are public.</p>
+      {text.length > 280 && <p className="muted mt-1">This is longer than a standard X post, so you may need to shorten it there.</p>}
     </div>
   )
 }
