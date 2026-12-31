@@ -14,6 +14,13 @@ SignBridge is a two-way bridge. It turns a short American Sign Language (ASL) vi
 - Morse as sound, light and vibration
 - Visual Braille preview
 - Translation to Yoruba, Hausa, Igbo, French, Spanish and Arabic
+- Read messages aloud to a hearing person
+- Conversation history that stays on the device
+- One-tap quick phrases, with sign videos cached after first use
+- Emergency message with optional location, by WhatsApp or SMS
+- Type or paste Braille or Morse as a reply
+- Morse speed and repeat controls
+- Installable on the home screen
 - Send by WhatsApp, email, X or the device share menu
 
 ## How it works
@@ -29,6 +36,10 @@ Requires Node 20.12 or newer.
     npm install
     cp .env.example .env   # add your keys
     npm run dev            # http://localhost:5173
+
+## Tests
+
+    npm test
 
 ## Configuration
 | Variable | Purpose |

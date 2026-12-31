@@ -2,10 +2,12 @@ import { useEffect, useRef, useState } from 'react'
 import { Mic, Square } from 'lucide-react'
 import Delivery from './Delivery.jsx'
 import { api } from '../lib/api.js'
+import { readInput } from '../lib/encode.js'
+import { PHRASES } from '../lib/phrases.js'
 
 const Recognition = window.SpeechRecognition || window.webkitSpeechRecognition
 
-export default function Reply({ videoReady }) {
+export default function Reply({ videoReady, onSent }) {
   const [text, setText] = useState('')
   const [message, setMessage] = useState('')
   const [video, setVideo] = useState({})
@@ -13,6 +15,8 @@ export default function Reply({ videoReady }) {
   const [error, setError] = useState('')
   const recognition = useRef(null)
   const job = useRef(0)
+  const input = readInput(text)
+  const tooLong = input.text.length > 300
 
   useEffect(() => () => {
     job.current++
@@ -40,11 +44,13 @@ export default function Reply({ videoReady }) {
     setListening(true)
   }
 
-  async function send() {
+  async function send(phrase) {
     recognition.current?.abort()
-    const value = text.trim()
+    const value = typeof phrase === 'string' ? phrase : input.text
     const mine = ++job.current
+    setText(typeof phrase === 'string' ? phrase : text)
     setMessage(value)
+    onSent(value)
     if (!videoReady) return setVideo({ error: 'Sign language video is unavailable. The text formats still work.' })
     setVideo({ busy: true })
     try {
@@ -71,8 +77,18 @@ export default function Reply({ videoReady }) {
       <section className="card min-w-0" aria-labelledby="reply">
         <h2 id="reply" className="text-lg font-semibold">1. Speak or type</h2>
         <p className="muted mt-1 mb-3">Check the words, then show them in sign language.</p>
-        <textarea rows="3" maxLength={300} className="field" aria-label="Your reply" placeholder="Type your reply"
+        <div className="mb-3 flex flex-wrap gap-2" role="group" aria-label="Quick phrases">
+          {PHRASES.map((phrase) => (
+            <button key={phrase} className="rounded-full border border-slate-300 px-3 py-2 text-sm disabled:opacity-40 dark:border-slate-700"
+              onClick={() => send(phrase)} disabled={video.busy}>
+              {phrase}
+            </button>
+          ))}
+        </div>
+        <textarea rows="3" maxLength={2000} className="field" aria-label="Your reply" placeholder="Type your reply, or paste Braille or Morse"
           value={text} onChange={(e) => { recognition.current?.abort(); edit(e.target.value) }} />
+        {input.format && <p className="mt-2 text-sm" role="status"><strong>Read from {input.format}:</strong> {input.text || 'nothing readable'}</p>}
+        {tooLong && <p className="mt-2 text-sm text-red-600">Keep the reply under 300 characters.</p>}
         <div className="mt-3 flex flex-wrap gap-3">
           {Recognition && (
             <button className="btn-secondary" onClick={listen}>
@@ -80,7 +96,7 @@ export default function Reply({ videoReady }) {
               {listening ? 'Stop listening' : 'Speak'}
             </button>
           )}
-          <button className="btn-primary" onClick={send} disabled={!text.trim() || video.busy}>
+          <button className="btn-primary" onClick={send} disabled={!input.text || tooLong || video.busy}>
             {video.busy ? 'Creating video…' : 'Show in sign language'}
           </button>
         </div>

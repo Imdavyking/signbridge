@@ -3,6 +3,7 @@ import { rateLimit } from 'express-rate-limit'
 import { randomUUID } from 'node:crypto'
 import { existsSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
+import { PHRASES } from '../src/lib/phrases.js'
 
 const envFile = fileURLToPath(new URL('../.env', import.meta.url))
 if (existsSync(envFile)) process.loadEnvFile(envFile)
@@ -93,6 +94,46 @@ app.get('/api/sign/:id', limit(600, 10 * 60_000), async (req, res, next) => {
 
 const replyView = ({ id, status, output, error }) => ({ id, status, url: output?.url, error: error?.message })
 
+// Only the fixed quick phrases are cached. Other replies are never stored.
+const phraseJobs = new Map() // job id -> phrase index
+const phraseVideos = new Map() // phrase index -> { body, type }
+const cachedView = (index) => ({ id: `phrase-${index}`, status: 'completed', url: `/api/phrase/${index}` })
+
+async function cachePhrase(job) {
+  const index = phraseJobs.get(job.id)
+  const view = replyView(job)
+  if (index === undefined || job.status !== 'completed' || !view.url) return view
+  try {
+    const r = await fetch(view.url, { signal: AbortSignal.timeout(30_000) })
+    const body = Buffer.from(await r.arrayBuffer())
+    if (!r.ok || !body.length || body.length > 10e6) return view
+    phraseVideos.set(index, { body, type: r.headers.get('content-type') || 'video/mp4' })
+    phraseJobs.delete(job.id)
+    return { ...view, url: cachedView(index).url }
+  } catch {
+    return view // the short-lived link still works
+  }
+}
+
+app.get('/api/phrase/:index', (req, res) => {
+  const video = phraseVideos.get(Number(req.params.index))
+  if (!video) return fail(res, 404, 'Not found.')
+  const size = video.body.length
+  res.set({ 'Content-Type': video.type, 'Accept-Ranges': 'bytes' })
+  // Safari only plays video from servers that answer byte ranges
+  const range = req.range(size)
+  if (!Array.isArray(range)) return res.send(video.body)
+  const { start, end } = range[0]
+  res.status(206).set('Content-Range', `bytes ${start}-${end}/${size}`).send(video.body.subarray(start, end + 1))
+})
+
+// Cached phrases answer before the limits, since they cost nothing
+app.post('/api/reply', express.json({ limit: '4kb' }), (req, res, next) => {
+  const index = PHRASES.indexOf(req.body?.text)
+  if (phraseVideos.has(index)) return res.json(cachedView(index))
+  next()
+})
+
 app.post(
   '/api/reply',
   limit(10, 10 * 60_000),
@@ -109,7 +150,9 @@ app.post(
         headers: { 'Content-Type': 'application/json', 'Idempotency-Key': randomUUID() },
         body: JSON.stringify({ model: 'slg.3.md', avatar: 'default-female', input: { text: text.trim() } }),
       })
-      res.status(202).json(replyView(job))
+      const index = PHRASES.indexOf(text)
+      if (index >= 0) phraseJobs.set(job.id, index)
+      res.status(202).json(await cachePhrase(job))
     } catch (e) { next(e) }
   },
 )
@@ -117,7 +160,7 @@ app.post(
 app.get('/api/reply/:id', limit(600, 10 * 60_000), async (req, res, next) => {
   try {
     if (!signKey || !/^[\w-]+$/.test(req.params.id)) return fail(res, 400, 'Unknown video.')
-    res.json(replyView(await sign(`/sign/generations/${req.params.id}`)))
+    res.json(await cachePhrase(await sign(`/sign/generations/${req.params.id}`)))
   } catch (e) { next(e) }
 })
 

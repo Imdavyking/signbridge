@@ -3,6 +3,8 @@ import { ShieldCheck } from 'lucide-react'
 import Capture from './components/Capture.jsx'
 import Delivery from './components/Delivery.jsx'
 import Reply from './components/Reply.jsx'
+import History from './components/History.jsx'
+import Emergency from './components/Emergency.jsx'
 import { api } from './lib/api.js'
 
 const SAMPLE = 'I need help. Please call my sister.'
@@ -16,6 +18,7 @@ export default function App() {
   const [error, setError] = useState('')
   const [videoReady, setVideoReady] = useState(true)
   const job = useRef(0)
+  const [history, setHistory] = useState([])
   const [mode, setMode] = useState('sign')
   const delivery = useRef(null)
 
@@ -30,6 +33,15 @@ export default function App() {
     setSample(false)
     setBusy(false)
     setError('')
+  }
+
+  const remember = (from, text) =>
+    setHistory((h) => [...h, { id: crypto.randomUUID?.() ?? `${Date.now()}-${h.length}`, from, text }])
+
+  function confirm() {
+    const text = english.trim()
+    setMessage(text)
+    if (!sample) remember('signer', text)
   }
 
   async function translate() {
@@ -71,7 +83,10 @@ export default function App() {
           <div className="flex items-center gap-2 text-lg font-bold">
             <img src="/favicon.svg" alt="" className="size-8" />SignBridge
           </div>
-          <button className="btn-secondary" onClick={loadSample}>View sample</button>
+          <div className="flex gap-2">
+            <button className="btn-secondary whitespace-nowrap" onClick={loadSample}><span className="max-sm:hidden">View </span>Sample</button>
+            <Emergency />
+          </div>
         </div>
       </header>
 
@@ -92,7 +107,7 @@ export default function App() {
           ))}
         </div>
 
-        {mode === 'reply' ? <Reply videoReady={videoReady} /> : (
+        {mode === 'reply' ? <Reply videoReady={videoReady} onSent={(text) => remember('speaker', text)} /> : (
         <div className="mt-8 grid items-start gap-6 lg:grid-cols-2">
           <div className="grid min-w-0 gap-6">
             <section className="card" aria-labelledby="capture">
@@ -118,9 +133,10 @@ export default function App() {
                 value={english}
                 onChange={(e) => { job.current++; setBusy(false); setEnglish(e.target.value); setMessage('') }} />
               <button className="btn-primary mt-3" disabled={!english.trim() || message === english.trim()}
-                onClick={() => setMessage(english.trim())}>
+                onClick={confirm}>
                 {message ? 'Confirmed' : 'Confirm message'}
               </button>
+              {message && <button className="btn-secondary mt-3 ml-3" onClick={() => setMode('reply')}>Reply to this</button>}
             </section>
           </div>
 
@@ -129,6 +145,8 @@ export default function App() {
           </div>
         </div>
         )}
+
+        <History entries={history} onClear={() => setHistory([])} />
       </main>
 
       <footer className="border-t border-slate-200 dark:border-slate-800">
