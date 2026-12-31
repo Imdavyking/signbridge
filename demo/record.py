@@ -239,7 +239,7 @@ def main():
             page.get_by_role('button', name='Start live translation').click()
             finish = page.get_by_role('button', name='Finish')
             narrator.wait(lambda: finish.wait_for(timeout=120_000))
-            page.wait_for_timeout(10_000)
+            page.wait_for_timeout(20_000)
             finish.click()
             send = page.get_by_role('button', name='Send', exact=True)
             narrator.wait(lambda: send.wait_for(timeout=90_000))
