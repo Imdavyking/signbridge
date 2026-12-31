@@ -32,6 +32,7 @@ jobs:
         env:
           SIGNSPEAK_API_KEY: ${{ secrets.SIGNSPEAK_API_KEY }}
           OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
+          YARNGPT_API_KEY: ${{ secrets.YARNGPT_API_KEY }}
         run: |
           mkdir -p demo-output
           npm start > demo-output/server.log 2>&1 &

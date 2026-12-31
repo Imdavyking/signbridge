@@ -1,0 +1,17 @@
+services:
+  - type: web
+    name: signbridge
+    runtime: node
+    plan: free
+    buildCommand: npm ci --include=dev && npm run build
+    startCommand: npm start
+    healthCheckPath: /api/health
+    envVars:
+      - key: NODE_VERSION
+        value: 22
+      - key: SIGNSPEAK_API_KEY
+        sync: false
+      - key: OPENROUTER_API_KEY
+        sync: false
+      - key: YARNGPT_API_KEY
+        sync: false

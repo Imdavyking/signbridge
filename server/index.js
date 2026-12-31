@@ -16,6 +16,8 @@ const {
   SIGN_MODEL = 'iris.5.gaze',
   DAILY_REPLY_LIMIT = 200,
   PORT = 3001,
+  YARNGPT_API_KEY: yarnKey,
+  DAILY_SPEECH_LIMIT = 200,
 } = process.env
 
 const SIGN_API = 'https://api.sign-speak.com/v1'
@@ -61,7 +63,7 @@ async function videoInput(video, type) {
 const jobView = ({ id, status, text, error }) => ({ id, status, text, error: error?.message })
 
 app.get('/api/health', (req, res) =>
-  res.json({ video: Boolean(signKey), translator: routerKey ? 'OpenRouter' : 'MyMemory' }))
+  res.json({ video: Boolean(signKey), speech: Boolean(yarnKey), translator: routerKey ? 'OpenRouter' : 'MyMemory' }))
 
 app.post(
   '/api/sign',
@@ -187,6 +189,42 @@ app.get('/api/reply/:id', limit(600, 10 * 60_000), async (req, res, next) => {
     res.json(await cachePhrase(await sign(`/sign/generations/${req.params.id}`)))
   } catch (e) { next(e) }
 })
+
+const VOICES = { en: 'idera', yo: 'idera', ha: 'umar', ig: 'chinenye' }
+const clips = new Map() // lang + text -> mp3, so replays cost no credit
+
+const cachedSpeech = (req, res, next) => {
+  const clip = clips.get(`${req.body?.lang}:${req.body?.text}`)
+  if (!clip) return next()
+  res.type('audio/mpeg').send(clip)
+}
+
+app.post('/api/speak', express.json({ limit: '8kb' }), cachedSpeech,
+  limit(20, 10 * 60_000),
+  limit(Number(DAILY_SPEECH_LIMIT), 24 * 60 * 60_000, { keyGenerator: () => 'all' }),
+  async (req, res, next) => {
+    try {
+      const { text, lang } = req.body ?? {}
+      if (!yarnKey) return fail(res, 503, 'Online voices are not configured on this server.')
+      if (typeof text !== 'string' || !text.trim() || text.length > 600 || !Object.hasOwn(VOICES, lang))
+        return fail(res, 400, 'Provide up to 600 characters and a supported language.')
+      const r = await fetch('https://api.yarngpt.ai/api/v1/streaming/conversation', {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${yarnKey}`, 'Content-Type': 'application/json' },
+        signal: AbortSignal.timeout(60_000),
+        body: JSON.stringify({ text, voice: VOICES[lang], output_format: 'mp3' }),
+      })
+      if (!r.ok) {
+        console.error('YarnGPT', r.status, (await r.json().catch(() => ({}))).error?.code)
+        throw new Error('The voice service is unavailable.')
+      }
+      const clip = Buffer.from(await r.arrayBuffer())
+      if (clips.size >= 100) clips.delete(clips.keys().next().value)
+      clips.set(`${lang}:${text}`, clip)
+      res.type('audio/mpeg').send(clip)
+    } catch (e) { next(e) }
+  },
+)
 
 app.post('/api/translate', limit(30, 10 * 60_000), express.json({ limit: '4kb' }), async (req, res, next) => {
   try {

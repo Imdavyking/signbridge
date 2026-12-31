@@ -181,7 +181,35 @@ def main():
             page.get_by_role('button', name='Translate', exact=True).click()
             note = page.get_by_text('Machine translation by')
             note.wait_for(timeout=60_000)
-            return {'yoruba': page.locator('p[lang=yo]').inner_text(), 'by': note.inner_text()}
+            def read_aloud(name):
+                narrator.hold()
+                button = page.get_by_role('button', name='Read aloud')
+                button.evaluate("el => el.scrollIntoView({ block: 'center' })")
+                with page.expect_response('**/api/speak', timeout=90_000) as info:
+                    button.click()
+                response = info.value
+                assert response.ok, f'{name} voice failed: {response.status}'
+                file = OUT / f'voice-read-{name}.mp3'
+                file.write_bytes(response.body())
+                seconds = float(run('ffprobe', '-v', 'error', '-show_entries', 'format=duration', '-of', 'csv=p=0', str(file)))
+                page.evaluate(CAPTION, f'Read aloud: {name} (YarnGPT)')
+                narrator.voices.append((file, narrator.now()))
+                narrator.until = narrator.now() + seconds
+                clips[f'read-{name}'] = (file, seconds)
+
+            texts = {'yoruba': page.locator('p[lang=yo]').inner_text()}
+            read_aloud('Yoruba')
+            for code, name in (('ig', 'Igbo'), ('ha', 'Hausa')):
+                narrator.hold()
+                page.get_by_label('Target language').select_option(code)
+                page.get_by_role('button', name='Translate', exact=True).click()
+                page.locator(f'p[lang={code}]').wait_for(timeout=60_000)
+                texts[name.lower()] = page.locator(f'p[lang={code}]').inner_text()
+                read_aloud(name)
+            narrator.hold()
+            page.get_by_role('tab', name='Text').click()
+            read_aloud('English')
+            return texts
 
         step(page, '2-delivery', deliver)
 
