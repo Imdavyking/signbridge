@@ -1,13 +1,31 @@
-"""Record the app doing real conversions. Expects the server on localhost:3001."""
+"""Record a narrated demo of the app doing real conversions. Expects the server on localhost:3001."""
 import json
+import os
 import pathlib
+import subprocess
 import time
 
 from playwright.sync_api import sync_playwright
 
 OUT = pathlib.Path('demo-output')
-OUT.mkdir(exist_ok=True)
-results = {}
+SPEED = 8
+VOICE = os.environ.get('VOICE', 'en-US-AndrewNeural')
+
+NARRATION = {
+    'intro': 'This is SignBridge. It connects people who sign with people who do not. '
+             'Someone signs once, and the message arrives in the form the reader needs.',
+    'capture': 'This is real American Sign Language, from a public video by the Centers for Disease Control, '
+               'signed by Amy Peterson, a Certified Deaf Interpreter.',
+    'translating': 'We send the clip to Sign Speak, which turns the signing into English. This wait is sped up.',
+    'review': 'Here is the English, exactly as it came back. The signer can correct it before anyone else sees it.',
+    'text': 'Once confirmed, it appears as large text, ready for screen readers and Braille displays.',
+    'morse': 'It can also be played as Morse code, using sound, light, and vibration on supported phones.',
+    'braille': 'This is a visual preview of the message in Braille.',
+    'language': 'And it can be translated into another language. Here it is in Yoruba, by machine translation.',
+    'reply': 'It works in reverse too. A hearing person types or speaks a reply.',
+    'avatar': 'A Sign Speak avatar signs it back in American Sign Language.',
+    'outro': 'SignBridge. Automated translation can be wrong, so always check anything important. Thanks for watching.',
+}
 
 CAPTION = """text => {
   let el = document.getElementById('demo-caption')
@@ -20,80 +38,179 @@ CAPTION = """text => {
 }"""
 
 
-def step(page, name, caption, action):
-    page.evaluate(CAPTION, caption)
-    started = time.time()
-    try:
-        value = action()
-        results[name] = {'ok': True, 'result': value}
-    except Exception as e:
-        alerts = page.locator('[role=alert], p.text-red-600').all_inner_texts()
-        results[name] = {'ok': False, 'error': str(e).splitlines()[0], 'shown': alerts}
-    results[name]['seconds'] = round(time.time() - started, 1)
-    page.wait_for_timeout(3000)
-    page.screenshot(path=OUT / f'{name}.png')
+def run(*args):
+    return subprocess.run(args, check=True, capture_output=True, text=True).stdout
 
 
-with sync_playwright() as p:
-    # Installed Chrome, because it can play H.264
-    browser = p.chromium.launch(channel='chrome', args=['--autoplay-policy=no-user-gesture-required'])
-    context = browser.new_context(viewport={'width': 1280, 'height': 800},
-                                  record_video_dir=str(OUT), record_video_size={'width': 1280, 'height': 800})
-    page = context.new_page()
-    recording_started = time.time()
-    page.goto('http://localhost:3001')
-    page.wait_for_timeout(2000)
+def speak():
+    """Spoken before recording, so each scene knows how long to stay on screen."""
+    clips = {}
+    for scene, text in NARRATION.items():
+        file = OUT / f'voice-{scene}.mp3'
+        for attempt in range(4):
+            try:
+                run('edge-tts', '--voice', VOICE, '--rate=-5%', '--text', text, '--write-media', str(file))
+                break
+            except subprocess.CalledProcessError:
+                if attempt == 3:
+                    raise
+        seconds = float(run('ffprobe', '-v', 'error', '-show_entries', 'format=duration', '-of', 'csv=p=0', str(file)))
+        clips[scene] = (file, seconds)
+    return clips
 
-    def sign_to_text():
-        page.locator('input[type=file]').set_input_files('demo/asl-sample.mp4')
-        page.locator('video').evaluate('v => { v.muted = true; return v.play() }')
-        page.wait_for_timeout(8000)
-        page.get_by_role('button', name='Translate to English').click()
-        results['waiting_from'] = {'ok': True, 'result': round(time.time() - recording_started, 1)}
-        box = page.get_by_label('English translation')
-        page.wait_for_function(
-            "() => document.querySelector('textarea').value || document.querySelector('[role=alert]')",
-            timeout=240_000)
-        results['waiting_to'] = {'ok': True, 'result': round(time.time() - recording_started, 1)}
-        assert box.input_value(), 'No translation returned'
-        box.scroll_into_view_if_needed()
-        return box.input_value()
 
-    step(page, '1-sign-to-english', 'Real ASL (CDC, public domain) sent to Sign-Speak. The result is unedited.', sign_to_text)
+class Narrator:
+    def __init__(self, page, clips):
+        self.page, self.clips = page, clips
+        self.started = time.time()
+        self.until = 0
+        self.voices = []  # (file, start time in the recording)
+        self.waits = []   # (start, end) stretches to speed up
 
-    def deliver():
-        page.get_by_role('button', name='Confirm message').click()
-        page.get_by_role('tab', name='Text').evaluate("el => el.scrollIntoView({ block: 'start' })")
-        page.wait_for_timeout(6000)
-        for tab in ('Morse', 'Braille', 'Language'):
-            page.get_by_role('tab', name=tab).click()
-            page.wait_for_timeout(2500)
-        page.get_by_role('button', name='Translate', exact=True).click()
-        note = page.get_by_text('Machine translation by')
-        note.wait_for(timeout=60_000)
-        return {'yoruba': page.locator('p[lang=yo]').inner_text(), 'by': note.inner_text()}
+    def now(self):
+        return time.time() - self.started
 
-    step(page, '2-delivery', 'The confirmed message as Morse, Braille and Yoruba', deliver)
+    def hold(self):
+        """Stay on screen until the current sentence has finished."""
+        self.page.wait_for_timeout(max(0, self.until - self.now()) * 1000 + 400)
 
-    def reply():
-        page.get_by_role('button', name='Voice or text to sign').click()
-        page.get_by_label('Your reply').fill('Help is on the way. Please stay calm.')
-        page.get_by_role('button', name='Show in sign language').click()
-        video = page.locator('video[aria-label^="ASL"]')
-        video.wait_for(timeout=180_000)
-        video.evaluate("v => { v.loop = true; v.scrollIntoView({ block: 'center' }) }")
-        page.wait_for_function(
-            "() => document.querySelector('video[aria-label^=\"ASL\"]').currentTime > 0", timeout=30_000)
-        page.wait_for_timeout(6000)
-        return 'avatar video played'
+    def say(self, scene, caption):
+        self.hold()
+        self.page.evaluate(CAPTION, caption)
+        file, seconds = self.clips[scene]
+        self.voices.append((file, self.now()))
+        self.until = self.now() + seconds
 
-    step(page, '3-reply-in-sign', 'A typed reply signed back by a Sign-Speak avatar', reply)
+    def wait(self, action):
+        """Run a slow action and mark the silent part of it to be sped up."""
+        self.hold()
+        start = self.now()
+        action()
+        end = self.now()
+        if end - start >= 6:
+            self.waits.append((start + 1, end - 1))
 
-    path = page.video.path()
-    context.close()
-    browser.close()
-    pathlib.Path(path).rename(OUT / 'demo.webm')
 
-(OUT / 'results.json').write_text(json.dumps(results, indent=2, ensure_ascii=False))
-print(json.dumps(results, indent=2, ensure_ascii=False))
-raise SystemExit(0 if all(r['ok'] for r in results.values()) else 1)
+def encode(source, out, waits, voices):
+    """Speed up the waits, label them, and lay the narration over the picture."""
+    font = run('fc-match', '-f', '%{file}', 'DejaVu Sans:bold')
+    label = (f"drawtext=fontfile={font}:text='Processing time shortened ({SPEED}x speed)':"
+             "x=(w-tw)/2:y=20:fontsize=24:fontcolor=white:box=1:boxcolor=black@0.8:boxborderw=12")
+    parts, start = [], 0
+    for a, b in waits:
+        parts.append(f'trim={start:.2f}:{a:.2f},setpts=PTS-STARTPTS,fps=30')
+        parts.append(f'trim={a:.2f}:{b:.2f},setpts=(PTS-STARTPTS)/{SPEED},fps=30,{label}')
+        start = b
+    parts.append(f'trim=start={start:.2f},setpts=PTS-STARTPTS,fps=30')
+    graph = ';'.join(f'[0:v]{part}[v{i}]' for i, part in enumerate(parts))
+    graph += ';' + ''.join(f'[v{i}]' for i in range(len(parts))) + f'concat=n={len(parts)}:v=1,format=yuv420p[v]'
+    silent = OUT / 'silent.mp4'
+    run('ffmpeg', '-y', '-v', 'error', '-i', str(source), '-filter_complex', graph, '-map', '[v]',
+        '-c:v', 'libx264', '-crf', '23', str(silent))
+
+    def output_time(t):
+        return t - sum(max(0, min(t, b) - a) * (1 - 1 / SPEED) for a, b in waits)
+
+    length = run('ffprobe', '-v', 'error', '-show_entries', 'format=duration', '-of', 'csv=p=0', str(silent)).strip()
+    mix = ';'.join(f'[{i + 1}:a]aresample=48000,adelay={round(output_time(at) * 1000)}:all=1[a{i}]'
+                   for i, (_, at) in enumerate(voices))
+    mix += ';' + ''.join(f'[a{i}]' for i in range(len(voices)))
+    mix += f'amix=inputs={len(voices)}:normalize=0,apad=whole_dur={length},atrim=end={length}[a]'
+    inputs = [arg for file, _ in voices for arg in ('-i', str(file))]
+    run('ffmpeg', '-y', '-v', 'error', '-i', str(silent), *inputs, '-filter_complex', mix, '-map', '0:v', '-map', '[a]',
+        '-c:v', 'copy', '-c:a', 'aac', '-b:a', '128k', '-movflags', '+faststart', str(out))
+    silent.unlink()
+
+
+def main():
+    OUT.mkdir(exist_ok=True)
+    results = {}
+    clips = speak()
+
+    def step(page, name, action):
+        try:
+            results[name] = {'ok': True, 'result': action()}
+        except Exception as e:
+            alerts = page.locator('[role=alert], p.text-red-600').all_inner_texts()
+            results[name] = {'ok': False, 'error': str(e).splitlines()[0], 'shown': alerts}
+        page.screenshot(path=OUT / f'{name}.png')
+
+    with sync_playwright() as p:
+        # Installed Chrome, because it can play H.264
+        browser = p.chromium.launch(channel='chrome', args=['--autoplay-policy=no-user-gesture-required'])
+        context = browser.new_context(viewport={'width': 1280, 'height': 800},
+                                      record_video_dir=str(OUT), record_video_size={'width': 1280, 'height': 800})
+        page = context.new_page()
+        narrator = Narrator(page, clips)
+        page.goto('http://localhost:3001')
+
+        def sign_to_text():
+            narrator.say('intro', 'SignBridge')
+            narrator.hold()
+            page.locator('input[type=file]').set_input_files('demo/asl-sample.mp4')
+            page.locator('video').evaluate("v => { v.muted = true; v.scrollIntoView({ block: 'center' }); return v.play() }")
+            narrator.say('capture', 'Real ASL: CDC public domain video')
+            narrator.hold()
+            narrator.say('translating', 'Translating with Sign-Speak')
+            page.get_by_role('button', name='Translate to English').click()
+            box = page.get_by_label('English translation')
+            narrator.wait(lambda: page.wait_for_function(
+                "() => document.querySelector('textarea').value || document.querySelector('[role=alert]')",
+                timeout=240_000))
+            assert box.input_value(), 'No translation returned'
+            box.evaluate("el => el.scrollIntoView({ block: 'center' })")
+            narrator.say('review', 'Unedited result. The signer reviews it.')
+            return box.input_value()
+
+        step(page, '1-sign-to-english', sign_to_text)
+
+        def deliver():
+            narrator.hold()
+            page.get_by_role('button', name='Confirm message').click()
+            page.get_by_role('tab', name='Text').evaluate("el => el.scrollIntoView({ block: 'start' })")
+            narrator.say('text', 'Large, Braille-ready text')
+            for tab, scene in (('Morse', 'morse'), ('Braille', 'braille'), ('Language', 'language')):
+                narrator.hold()
+                page.get_by_role('tab', name=tab).click()
+                narrator.say(scene, tab)
+            page.get_by_role('button', name='Translate', exact=True).click()
+            note = page.get_by_text('Machine translation by')
+            note.wait_for(timeout=60_000)
+            return {'yoruba': page.locator('p[lang=yo]').inner_text(), 'by': note.inner_text()}
+
+        step(page, '2-delivery', deliver)
+
+        def reply():
+            narrator.hold()
+            page.get_by_role('button', name='Voice or text to sign').click()
+            page.get_by_label('Your reply').fill('Help is on the way. Please stay calm.')
+            narrator.say('reply', 'The reply')
+            narrator.hold()
+            page.get_by_role('button', name='Show in sign language').click()
+            video = page.locator('video[aria-label^="ASL"]')
+            narrator.wait(lambda: video.wait_for(timeout=180_000))
+            video.evaluate("v => { v.loop = true; v.scrollIntoView({ block: 'center' }) }")
+            narrator.say('avatar', 'Signed by a Sign-Speak avatar')
+            page.wait_for_function(
+                "() => document.querySelector('video[aria-label^=\"ASL\"]').currentTime > 0", timeout=30_000)
+            return 'avatar video played'
+
+        step(page, '3-reply-in-sign', reply)
+        narrator.say('outro', 'SignBridge')
+        narrator.hold()
+
+        path = page.video.path()
+        context.close()
+        browser.close()
+
+    encode(path, OUT / 'signbridge-demo.mp4', narrator.waits, narrator.voices)
+    pathlib.Path(path).unlink()
+    for file, _ in clips.values():
+        file.unlink()
+    (OUT / 'results.json').write_text(json.dumps(results, indent=2, ensure_ascii=False))
+    print(json.dumps(results, indent=2, ensure_ascii=False))
+    raise SystemExit(0 if all(r['ok'] for r in results.values()) else 1)
+
+
+if __name__ == '__main__':
+    main()

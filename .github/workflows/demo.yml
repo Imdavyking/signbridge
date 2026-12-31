@@ -27,7 +27,7 @@ jobs:
       - run: npm ci && npm run build
       - run: |
           sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg fonts-noto-core
-          pip install --quiet playwright && playwright install ffmpeg
+          pip install --quiet playwright edge-tts && playwright install ffmpeg
       - name: Test and record
         env:
           SIGNSPEAK_API_KEY: ${{ secrets.SIGNSPEAK_API_KEY }}
@@ -41,7 +41,6 @@ jobs:
         if: always() && env.HAS_KEYS == 'true'
         run: |
           [ -d demo-output ] || exit 0
-          [ -f demo-output/demo.webm ] && ffmpeg -v error -i demo-output/demo.webm -c:v libx264 -pix_fmt yuv420p demo-output/demo.mp4
           cd demo-output
           git init -q -b demo-results
           git config user.name github-actions

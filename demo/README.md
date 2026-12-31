@@ -1,6 +1,7 @@
 # Live test and demo recording
 
-`record.py` drives the running app against the real services and records the screen.
+`record.py` drives the running app against the real services, records the screen and adds a narration
+(`edge-tts`, no key needed; set `VOICE` to change the voice). Long waits are sped up and labelled.
 
 ## Input video
 `asl-sample.mp4` is a 28 second excerpt (from 0:10, resized, no audio) of
