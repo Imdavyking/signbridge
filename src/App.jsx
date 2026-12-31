@@ -39,6 +39,7 @@ export default function App() {
   }
   const [mode, setMode] = useState('sign')
   const delivery = useRef(null)
+  const [drafting, setDrafting] = useState(false)
 
   useEffect(() => {
     api('/health').then((h) => setVideoReady(h.video)).catch(() => setVideoReady(false))
@@ -49,6 +50,7 @@ export default function App() {
     setEnglish('')
     setMessage('')
     setSample(false)
+    setDrafting(false)
     setBusy(false)
     setError('')
   }
@@ -141,8 +143,10 @@ export default function App() {
                 ))}
               </div>
               {source === 'live' ? (
-                <Live onStart={reset} onPartial={setEnglish} onFinal={received}
-                  onError={(m) => setError(m)} />
+                <Live onStart={() => { reset(); setDrafting(true) }} onPartial={setEnglish}
+                  onFinal={(text) => { setDrafting(false); received(text) }}
+                  onAbort={reset}
+                  onError={(m) => { reset(); setError(m) }} />
               ) : (<>
               <Capture clip={clip} onError={setError}
                 onClip={(c) => { reset(); setClip(c) }}
@@ -163,14 +167,14 @@ export default function App() {
               <h2 id="review" className="text-lg font-semibold">2. Review</h2>
               <p className="muted mt-1 mb-3">The signer checks the English and corrects it before it is shared.</p>
               <textarea rows="5" className="field" aria-label="English translation" placeholder="The translation appears here"
-                value={english}
+                value={english} readOnly={drafting}
                 onChange={(e) => { job.current++; setBusy(false); setEnglish(e.target.value); setMessage('') }} />
               <label className="mt-2 flex min-h-11 items-center gap-2 text-sm">
                 <input type="checkbox" className="size-4" checked={autoSpeak} onChange={(e) => toggleAutoSpeak(e.target.checked)} />
                 Read translations aloud immediately, before review
               </label>
-              {english.trim() && <div className="mt-2"><ReadAloud text={english.trim()} /></div>}
-              <button className="btn-primary mt-3" disabled={!english.trim() || message === english.trim()}
+              {!drafting && english.trim() && <div className="mt-2"><ReadAloud text={english.trim()} /></div>}
+              <button className="btn-primary mt-3" disabled={drafting || !english.trim() || message === english.trim()}
                 onClick={confirm}>
                 {message ? 'Confirmed' : 'Confirm message'}
               </button>

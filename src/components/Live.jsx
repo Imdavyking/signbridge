@@ -5,7 +5,7 @@ import { unlockSpeech } from '../lib/speech.js'
 
 const MAX_SECONDS = 60 // live video is billed, so a session cannot be left running
 
-export default function Live({ onStart, onPartial, onFinal, onError }) {
+export default function Live({ onStart, onPartial, onFinal, onAbort, onError }) {
   const video = useRef(null)
   const session = useRef(null)
   const stream = useRef(null)
@@ -81,9 +81,9 @@ export default function Live({ onStart, onPartial, onFinal, onError }) {
       <div className="mt-3 flex gap-3">
         {state === 'idle' && <button className="btn-primary w-full" onClick={start}><Radio aria-hidden className="size-4" />Start live translation</button>}
         {state === 'live' && <button className="btn w-full bg-red-600 text-white" onClick={finish}><Square aria-hidden className="size-4 fill-current" />Finish</button>}
-        {state !== 'idle' && <button className="btn-secondary w-full" onClick={end}>Cancel</button>}
+        {state !== 'idle' && <button className="btn-secondary w-full" onClick={() => { end(); onAbort() }}>Cancel</button>}
       </div>
-      <p className="muted mt-2" role="status">{status || `English appears while you sign, a few seconds behind. Up to ${MAX_SECONDS} seconds.`}</p>
+      <p className="muted mt-2" role="status">{state === 'live' || state === 'finishing' ? `${status} The text is a rough draft and can change completely until you finish.` : status || `English appears while you sign, a few seconds behind. Up to ${MAX_SECONDS} seconds.`}</p>
     </>
   )
 }
