@@ -33,6 +33,14 @@ test('video becomes English, text becomes a sign video, strangers are refused', 
     await post({ chat, text: 'Thank you' })
     await settle()
     assert.equal(sent.at(-1).method, 'sendVideo')
+    const group = { id: -5, type: 'supergroup' }
+    await post({ chat: group, text: 'Hi', message_id: 2 })
+    await settle()
+    assert.equal(sent.at(-1).method, 'sendVideo')
+    const count = sent.length
+    await post({ chat: group, sticker: {} })
+    await settle()
+    assert.equal(sent.length, count)
   } finally {
     server.close()
     globalThis.fetch = real

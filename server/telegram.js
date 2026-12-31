@@ -5,7 +5,10 @@ const HELP = 'Send a short video of American Sign Language (under 20 MB) to get 
   'or type English (up to 300 characters) to get a signing avatar. Translations can be wrong. ' +
   'Videos and text are sent to Sign-Speak.'
 
-/** Private-chat Telegram bot, served by webhook. */
+const GROUP_HELP = 'I help signers and non-signers talk here. Signing videos get an English reply, and ' +
+  'English messages get a signing video. Every video and message I handle is sent to Sign-Speak. Translations can be wrong.'
+
+/** Telegram bot for private chats and groups, served by webhook. */
 export function telegram({ token, url, sign, videoInput, model, dailySign, dailyReply }) {
   const router = express.Router()
   if (!token) return router
@@ -33,7 +36,7 @@ export function telegram({ token, url, sign, videoInput, model, dailySign, daily
     if (today !== day) { day = today; used.clear() }
     const mine = used.get(`${kind}:${chat}`) ?? 0
     const all = used.get(kind) ?? 0
-    if (mine >= 10 || all >= total) return false
+    if (mine >= (chat < 0 ? 30 : 10) || all >= total) return false
     used.set(`${kind}:${chat}`, mine + 1).set(kind, all + 1)
     return true
   }
@@ -54,7 +57,7 @@ export function telegram({ token, url, sign, videoInput, model, dailySign, daily
     body: JSON.stringify(body),
   })
 
-  async function toEnglish(chat, clip) {
+  async function toEnglish(chat, clip, { message_id }) {
     if (clip.file_size > 20e6) return say(chat, 'That video is over 20 MB. Send a shorter clip.')
     if (!allow('sign', chat, dailySign)) return say(chat, 'The daily limit is reached. Try again tomorrow.')
     await say(chat, 'Translating your signing…')
@@ -63,10 +66,14 @@ export function telegram({ token, url, sign, videoInput, model, dailySign, daily
     if (!r.ok) throw new Error('Video download failed')
     const input = await videoInput(Buffer.from(await r.arrayBuffer()), clip.mime_type || 'video/mp4')
     const job = await finished('/sign/translations', await start('/sign/translations', { model, input }))
-    await say(chat, job.text ? `${job.text}\n\n(Machine translation. Check it before relying on it.)` : 'No signing was recognised.')
+    await call('sendMessage', {
+      chat_id: chat,
+      reply_parameters: { message_id, allow_sending_without_reply: true },
+      text: job.text ? `${job.text}\n\n(Machine translation. Check it before relying on it.)` : 'No signing was recognised.',
+    })
   }
 
-  async function toSign(chat, text) {
+  async function toSign(chat, text, { message_id }) {
     if (text.length > 300) return say(chat, 'Keep it under 300 characters.')
     if (!allow('reply', chat, dailyReply)) return say(chat, 'The daily limit is reached. Try again tomorrow.')
     await say(chat, 'Making the sign language video…')
@@ -77,19 +84,25 @@ export function telegram({ token, url, sign, videoInput, model, dailySign, daily
     const form = new FormData()
     form.append('chat_id', String(chat))
     form.append('caption', text)
+    form.append('reply_parameters', JSON.stringify({ message_id, allow_sending_without_reply: true }))
     form.append('video', new Blob([await r.arrayBuffer()], { type: 'video/mp4' }), 'sign.mp4')
     await call('sendVideo', form)
   }
 
   async function handle(message) {
-    if (message?.chat?.type !== 'private') return
+    const type = message?.chat?.type
+    if (!['private', 'group', 'supergroup'].includes(type) || message.from?.is_bot) return
+    const group = type !== 'private'
     const chat = message.chat.id
     const { text, video, video_note, document } = message
     const clip = video || video_note || (document?.mime_type?.startsWith('video/') ? document : null)
     try {
-      if (clip) await toEnglish(chat, clip)
-      else if (text && !text.startsWith('/') && text.trim()) await toSign(chat, text.trim())
-      else await say(chat, HELP)
+      if (clip) await toEnglish(chat, clip, message)
+      else if (text && !text.startsWith('/') && text.trim()) await toSign(chat, text.trim(), message)
+      // In a group, stay quiet about stickers, photos and other chatter
+      else if (!group) await say(chat, HELP)
+      else if (/^\/(start|help)\b/.test(text ?? '') || message.new_chat_members?.some((m) => String(m.id) === token.split(':')[0]))
+        await say(chat, GROUP_HELP)
     } catch (e) {
       console.error('Bot', e.message)
       await say(chat, 'Something went wrong. Please try again.').catch(() => {})
