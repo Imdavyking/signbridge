@@ -4,6 +4,10 @@
 
 SignBridge is a two-way bridge. It turns a short American Sign Language (ASL) video into checked English, and turns a spoken or typed reply into an ASL avatar video.
 
+**Live app:** https://signbridge-54fa.onrender.com/ (on a free host, so the first load can be slow)
+
+**Demo video:** [signbridge-demo.mp4](../../blob/demo-results/signbridge-demo.mp4)
+
 ![SignBridge showing a sample message](docs/screenshot.png)
 
 ## Features
@@ -52,6 +56,8 @@ Requires Node 20.12 or newer.
 | `SIGN_MODEL` | Recognition model, default `iris.5.gaze` |
 | `DAILY_SIGN_LIMIT` | Daily cap on video translations |
 | `DAILY_REPLY_LIMIT` | Daily cap on sign videos |
+| `YARNGPT_API_KEY` | Online Read aloud voices for English, Yoruba, Hausa and Igbo |
+| `DAILY_SPEECH_LIMIT` | Daily cap on new voice clips |
 | `PORT` | Server port, default 3001 |
 
 ## API
