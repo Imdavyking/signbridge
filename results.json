@@ -1,0 +1,26 @@
+{
+  "1-sign-to-english": {
+    "ok": true,
+    "result": "COVID-19 has affected children and youth, and they are responding to a lot of different stressors. They look to the adults and parents around them to see how they respond. When parents and caregivers are calm, confident, and supportive of their children, it can be reassuring and a great example for them. It's important to stay calm, confident, and supportive of your children."
+  },
+  "2-delivery": {
+    "ok": true,
+    "result": {
+      "yoruba": "Ó yẹ kí àwọn òbí wà ní ìfọ̀kànbalẹ̀ kí wọ́n sì tì àwọn ọmọ wọn lẹ́yìn.",
+      "igbo": "Ndị nne na nna kwesịrị ịnọ jụụ ma kwado ụmụ ha.",
+      "hausa": "Ya kamata iyaye su kasance cikin nutsuwa kuma su tallafa wa yaransu."
+    }
+  },
+  "3-reply-in-sign": {
+    "ok": true,
+    "result": "avatar video played"
+  },
+  "4-live": {
+    "ok": true,
+    "result": "When children are exposed to many different kinds of stress, it is important for parents and other adults to recognize it and to help the children cope with it."
+  },
+  "5-emergency": {
+    "ok": true,
+    "result": "shown"
+  }
+}

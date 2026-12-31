@@ -1,0 +1,5 @@
+
+> signbridge@1.0.0 start
+> node server/index.js
+
+SignBridge on http://localhost:3001
