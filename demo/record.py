@@ -63,6 +63,8 @@ with sync_playwright() as p:
 
     def deliver():
         page.get_by_role('button', name='Confirm message').click()
+        page.get_by_role('tab', name='Text').evaluate("el => el.scrollIntoView({ block: 'start' })")
+        page.wait_for_timeout(6000)
         for tab in ('Morse', 'Braille', 'Language'):
             page.get_by_role('tab', name=tab).click()
             page.wait_for_timeout(2500)

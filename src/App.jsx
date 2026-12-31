@@ -114,7 +114,7 @@ export default function App() {
             <section className="card" aria-labelledby="review">
               <h2 id="review" className="text-lg font-semibold">2. Review</h2>
               <p className="muted mt-1 mb-3">The signer checks the English and corrects it before it is shared.</p>
-              <textarea rows="3" className="field" aria-label="English translation" placeholder="The translation appears here"
+              <textarea rows="5" className="field" aria-label="English translation" placeholder="The translation appears here"
                 value={english}
                 onChange={(e) => { job.current++; setBusy(false); setEnglish(e.target.value); setMessage('') }} />
               <button className="btn-primary mt-3" disabled={!english.trim() || message === english.trim()}
