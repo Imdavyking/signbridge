@@ -47,6 +47,15 @@ Requires Node 20.12 or newer.
 
     npm test
 
+## Install as an app
+SignBridge is a PWA. Open the live app, then:
+
+- **Android (Chrome):** menu (⋮), then Install app or Add to Home screen.
+- **iPhone (Safari):** Share, then Add to Home Screen.
+- **Computer (Chrome or Edge):** the install icon in the address bar.
+
+Translation and online voices need an internet connection.
+
 ## Configuration
 | Variable | Purpose |
 | --- | --- |
