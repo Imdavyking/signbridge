@@ -93,5 +93,9 @@ Rate limits are held in memory, so run one instance. Set spending caps on both A
 - ASL and English only for signing.
 - Automated translation can be wrong. Do not rely on it for emergencies, medical or legal decisions.
 
+## Roadmap (not built yet)
+- **Telegram bot:** send a signing video and get English back, or send text and get an ASL avatar video.
+- **WhatsApp:** the same through the WhatsApp Cloud API, which needs a Meta business setup.
+
 ## License
 [MIT](LICENSE)
