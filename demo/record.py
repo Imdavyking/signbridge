@@ -40,6 +40,7 @@ with sync_playwright() as p:
     context = browser.new_context(viewport={'width': 1280, 'height': 800},
                                   record_video_dir=str(OUT), record_video_size={'width': 1280, 'height': 800})
     page = context.new_page()
+    recording_started = time.time()
     page.goto('http://localhost:3001')
     page.wait_for_timeout(2000)
 
@@ -48,10 +49,12 @@ with sync_playwright() as p:
         page.locator('video').evaluate('v => { v.muted = true; return v.play() }')
         page.wait_for_timeout(8000)
         page.get_by_role('button', name='Translate to English').click()
+        results['waiting_from'] = {'ok': True, 'result': round(time.time() - recording_started, 1)}
         box = page.get_by_label('English translation')
         page.wait_for_function(
             "() => document.querySelector('textarea').value || document.querySelector('[role=alert]')",
             timeout=240_000)
+        results['waiting_to'] = {'ok': True, 'result': round(time.time() - recording_started, 1)}
         assert box.input_value(), 'No translation returned'
         box.scroll_into_view_if_needed()
         return box.input_value()
@@ -76,7 +79,7 @@ with sync_playwright() as p:
         page.get_by_role('button', name='Show in sign language').click()
         video = page.locator('video[aria-label^="ASL"]')
         video.wait_for(timeout=180_000)
-        video.scroll_into_view_if_needed()
+        video.evaluate("v => { v.loop = true; v.scrollIntoView({ block: 'center' }) }")
         page.wait_for_function(
             "() => document.querySelector('video[aria-label^=\"ASL\"]').currentTime > 0", timeout=30_000)
         page.wait_for_timeout(6000)
